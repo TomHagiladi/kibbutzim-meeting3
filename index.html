@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מה יוצר אצלכם מוטיבציה ללמוד?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700&family=Rubik:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="pick">
+  <h1>מה יוצר אצלכם מוטיבציה ללמוד?</h1>
+  <p class="sub">בחרו עד שתי מילים. התוצאות יוצגו על המסך כשכולם יסיימו.</p>
+  <div class="grid" id="grid"></div>
+  <p class="err" id="err" aria-live="polite"></p>
+</main>
+<main id="done" class="done" hidden>
+  <div class="mark">✓</div>
+  <h1>תודה, הבחירה נשמרה</h1>
+  <p id="mine"></p>
+  <p>התוצאות יוצגו בקרוב על המסך.</p>
+  <button class="link" id="again" type="button">לשנות את הבחירה</button>
+</main>
+<div class="bar" id="bar"><button id="send" type="button" disabled>בחרו מילה</button></div>
+<script src="common.js"></script>
+<script>
+(function () {
+  const grid = document.getElementById('grid'), send = document.getElementById('send'), err = document.getElementById('err');
+  let id = null;
+  try { id = localStorage.getItem('m3id'); } catch (e) {}
+  if (!id) {
+    id = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
+    try { localStorage.setItem('m3id', id); } catch (e) {}
+  }
+  let picks = [];
+  WORDS.forEach((w, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'w'; b.textContent = w; b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => {
+      const at = picks.indexOf(i);
+      if (at >= 0) picks.splice(at, 1);
+      else { picks.push(i); if (picks.length > 2) picks.shift(); }
+      render();
+    });
+    grid.appendChild(b);
+  });
+  function render() {
+    [...grid.children].forEach((b, i) => b.setAttribute('aria-pressed', picks.includes(i) ? 'true' : 'false'));
+    send.disabled = picks.length === 0;
+    send.textContent = picks.length === 0 ? 'בחרו מילה' : picks.length === 1 ? 'שליחה (אפשר לבחור עוד מילה)' : 'שליחה';
+  }
+  send.addEventListener('click', () => {
+    send.disabled = true; send.textContent = 'שולח…'; err.textContent = '';
+    post({ action: 'vote', id: id, picks: picks }).then(r => {
+      if (!r || !r.ok) throw new Error('fail');
+      document.getElementById('mine').textContent = 'בחרתם: ' + picks.map(i => WORDS[i]).join(' · ');
+      document.getElementById('pick').hidden = true; document.getElementById('bar').hidden = true;
+      document.getElementById('done').hidden = false;
+    }).catch(() => { err.textContent = 'השליחה לא הצליחה. נסו שוב.'; render(); });
+  });
+  document.getElementById('again').addEventListener('click', () => {
+    document.getElementById('done').hidden = true;
+    document.getElementById('pick').hidden = false; document.getElementById('bar').hidden = false; render();
+  });
+})();
+</script>
+</body>
+</html>

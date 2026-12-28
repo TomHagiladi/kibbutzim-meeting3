@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>מה בחרנו? · תוצאות</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700&family=Rubik:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#23344A;--bg:#EEF1F4;--paper:#FBFAF7;--slate:#5B7B9C;--line:#D5DCE3}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Heebo,Arial,sans-serif}
+body{direction:rtl;display:flex;flex-direction:column;padding:3vh 5vw}
+h1{font-family:Rubik,Heebo,sans-serif;font-weight:800;font-size:clamp(28px,4.2vw,64px);margin:0 0 1vh}
+.count{font-size:clamp(18px,2.2vw,34px);color:#4A5B70;margin:0 0 2vh}
+.count b{font-family:Rubik,sans-serif;color:var(--ink)}
+#wait{flex:1;display:flex;align-items:center;justify-content:center}
+#wait .big{font-family:Rubik,sans-serif;font-weight:800;font-size:clamp(80px,16vw,260px);line-height:1}
+#wait p{text-align:center;font-size:clamp(18px,2.2vw,34px);margin:0}
+#chart{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;gap:.6vh;min-height:0}
+.row{display:flex;flex-direction:row;align-items:center;gap:1.2vw;flex:1;min-height:0;max-height:9vh}
+.lbl{width:22vw;font-weight:700;font-size:clamp(14px,2vw,30px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{flex:1;height:70%;display:flex}
+.fill{background:var(--slate);border-radius:0 10px 10px 0;transition:width .6s ease;min-width:4px}
+.n{width:4vw;font-family:Rubik,sans-serif;font-weight:700;font-size:clamp(14px,2vw,30px)}
+.tools{display:flex;flex-direction:row;gap:12px;align-items:center;margin-top:2vh}
+button{border:0;border-radius:12px;padding:12px 22px;font:700 clamp(14px,1.4vw,22px) Heebo,sans-serif;cursor:pointer;background:var(--ink);color:#fff}
+button.ghost{background:transparent;color:var(--slate);border:2px solid var(--line)}
+.spacer{flex:1}
+.err{color:#9B3B3B;font-weight:600}
+</style>
+</head>
+<body>
+<h1>מה יוצר אצלכם מוטיבציה ללמוד?</h1>
+<p class="count">עד עכשיו בחרו: <b id="voters">…</b> משתתפים</p>
+<div id="wait"><div><div class="big" id="bigN">…</div><p>התוצאות ייחשפו כשכולם יסיימו</p></div></div>
+<div id="chart" hidden></div>
+<div class="tools">
+  <button id="toggle" type="button">חשיפת התוצאות</button>
+  <span class="err" id="err" aria-live="polite"></span>
+  <span class="spacer"></span>
+  <button id="reset" class="ghost" type="button">איפוס כל הבחירות</button>
+</div>
+<script src="common.js"></script>
+<script>
+(function () {
+  const key = decodeURIComponent((location.hash || '').replace(/^#k=/, ''));
+  const chart = document.getElementById('chart'), wait = document.getElementById('wait'), err = document.getElementById('err');
+  let shown = false, last = null, armed = false;
+  function draw(d) {
+    document.getElementById('voters').textContent = d.voters;
+    document.getElementById('bigN').textContent = d.voters;
+    const rows = d.words.map((w, i) => ({ w: w, n: d.counts[i] })).filter(r => r.n > 0).sort((a, b) => b.n - a.n);
+    const max = Math.max(1, ...rows.map(r => r.n));
+    chart.textContent = '';
+    if (!rows.length) { const p = document.createElement('p'); p.className = 'count'; p.textContent = 'עדיין אין בחירות.'; chart.appendChild(p); return; }
+    rows.forEach(r => {
+      const row = document.createElement('div'); row.className = 'row';
+      const l = document.createElement('div'); l.className = 'lbl'; l.textContent = r.w;
+      const t = document.createElement('div'); t.className = 'track';
+      const f = document.createElement('div'); f.className = 'fill'; f.style.width = (r.n / max * 100) + '%';
+      t.appendChild(f);
+      const n = document.createElement('div'); n.className = 'n'; n.textContent = r.n;
+      row.append(l, t, n); chart.appendChild(row);
+    });
+  }
+  function load() {
+    getJSON('action=results&k=' + encodeURIComponent(key)).then(d => {
+      if (!d.ok) { err.textContent = 'אין גישה. בדקו שהקישור כולל את המפתח.'; return; }
+      err.textContent = ''; last = d; draw(d);
+    }).catch(() => { err.textContent = 'אין חיבור, מנסה שוב…'; });
+  }
+  document.getElementById('toggle').addEventListener('click', () => {
+    shown = !shown; chart.hidden = !shown; wait.hidden = shown;
+    document.getElementById('toggle').textContent = shown ? 'הסתרת התוצאות' : 'חשיפת התוצאות';
+  });
+  const reset = document.getElementById('reset');
+  reset.addEventListener('click', () => {
+    if (!armed) { armed = true; reset.textContent = 'בטוח? לחצו שוב לאיפוס'; setTimeout(() => { armed = false; reset.textContent = 'איפוס כל הבחירות'; }, 4000); return; }
+    armed = false; reset.textContent = 'מאפס…';
+    post({ action: 'reset', k: key }).then(() => { reset.textContent = 'איפוס כל הבחירות'; load(); })
+      .catch(() => { reset.textContent = 'איפוס כל הבחירות'; err.textContent = 'האיפוס לא הצליח.'; });
+  });
+  load(); setInterval(load, 3000);
+})();
+</script>
+</body>
+</html>
