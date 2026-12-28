@@ -36,7 +36,7 @@ button.ghost{background:transparent;color:var(--slate);border:2px solid var(--li
 <h1>מה יוצר אצלכם מוטיבציה ללמוד?</h1>
 <p class="count">עד עכשיו בחרו: <b id="voters">…</b> משתתפים</p>
 <div id="wait"><div><div class="big" id="bigN">…</div><p>התוצאות ייחשפו כשכולם יסיימו</p></div></div>
-<div id="chart" hidden></div>
+<div id="chart" style="display:none"></div>
 <div class="tools">
   <button id="toggle" type="button">חשיפת התוצאות</button>
   <span class="err" id="err" aria-live="polite"></span>
@@ -73,7 +73,7 @@ button.ghost{background:transparent;color:var(--slate);border:2px solid var(--li
     }).catch(() => { err.textContent = 'אין חיבור, מנסה שוב…'; });
   }
   document.getElementById('toggle').addEventListener('click', () => {
-    shown = !shown; chart.hidden = !shown; wait.hidden = shown;
+    shown = !shown; chart.style.display = shown ? 'flex' : 'none'; wait.style.display = shown ? 'none' : 'flex';
     document.getElementById('toggle').textContent = shown ? 'הסתרת התוצאות' : 'חשיפת התוצאות';
   });
   const reset = document.getElementById('reset');
